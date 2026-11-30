@@ -5,5 +5,10 @@
     "homepage": "https://github.com/dappnode/DAppNodePackage-reth-generic#readme"
   },
   "name": "reth.dnp.dappnode.eth",
+  "nodes": {
+    "reth": {
+      "network": "mainnet"
+    }
+  },
   "version": "0.1.8"
 }
