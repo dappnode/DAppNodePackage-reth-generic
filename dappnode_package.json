@@ -38,7 +38,7 @@
     {
       "arg": "STAKER_SCRIPTS_VERSION",
       "repo": "dappnode/staker-package-scripts",
-      "version": "v0.1.2"
+      "version": "v0.1.3"
     }
   ]
 }
