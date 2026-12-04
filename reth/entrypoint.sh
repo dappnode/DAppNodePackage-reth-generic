@@ -66,6 +66,60 @@ is_data_dir_initialized() {
   return 1
 }
 
+# Read by the healthcheck (node-status) to report the snapshot download before Reth serves RPC
+NODE_STATUS_DIR=/tmp/node-status
+SNAPSHOT_MARKER="${NODE_STATUS_DIR}/snapshot-download"
+
+# A marker left by a container that was killed mid-download must not outlive that run
+rm -f "${SNAPSHOT_MARKER}"
+
+# Writes the snapshot download marker atomically
+# Arguments: PID of reth download, phase, progress in percent (may be empty)
+write_snapshot_marker() {
+  printf 'pid=%s\nphase=%s\nprogress=%s\n' "$1" "$2" "$3" >"${SNAPSHOT_MARKER}.tmp" &&
+    mv -f "${SNAPSHOT_MARKER}.tmp" "${SNAPSHOT_MARKER}"
+}
+
+# Copies the output of reth download (stdin) to stdout and records the phase and progress of its
+# periodic progress lines, e.g. "Downloading snapshot archives archives=3/40 progress=12.3% ..."
+# Arguments: PID of reth download
+follow_snapshot_download() {
+  esc=$(printf '\033')
+  while IFS= read -r line; do
+    printf '%s\n' "${line}"
+    case "${line}" in
+    *"Downloading snapshot archives"*) phase="Downloading snapshot" ;;
+    *"Extracting snapshot archives"*) phase="Extracting snapshot" ;;
+    *"Verifying snapshot archives"*) phase="Verifying snapshot" ;;
+    *) continue ;;
+    esac
+    # Field names carry color codes unless the output is plain
+    progress=$(printf '%s\n' "${line}" | sed -e "s/${esc}\[[0-9;]*m//g" -n -e 's/.*[[:space:]]progress=\([0-9][0-9.]*\)%.*/\1/p')
+    write_snapshot_marker "$1" "${phase}" "${progress}"
+  done
+}
+
+# Runs reth download in the background, so its PID can vouch for the marker, and follows its output.
+# Returns the exit status of reth download.
+download_snapshot() {
+  fifo="${NODE_STATUS_DIR}/snapshot-download.fifo"
+  rm -f "${fifo}"
+  if ! mkdir -p "${NODE_STATUS_DIR}" || ! mkfifo "${fifo}"; then
+    # shellcheck disable=SC2086
+    reth download -y ${SNAPSHOT_MODE_FLAG} --chain "${NETWORK}" --datadir "${DATA_DIR}"
+    return $?
+  fi
+  # shellcheck disable=SC2086
+  reth download -y ${SNAPSHOT_MODE_FLAG} --chain "${NETWORK}" --datadir "${DATA_DIR}" >"${fifo}" 2>&1 &
+  download_pid=$!
+  write_snapshot_marker "${download_pid}" "Downloading snapshot" ""
+  follow_snapshot_download "${download_pid}" <"${fifo}"
+  wait "${download_pid}"
+  download_status=$?
+  rm -f "${fifo}" "${SNAPSHOT_MARKER}" "${SNAPSHOT_MARKER}.tmp"
+  return "${download_status}"
+}
+
 echo "[INFO - entrypoint] Running Reth client for network: ${NETWORK}"
 
 if [ "${STORAGE_MODE}" = custom ]; then
@@ -78,13 +132,7 @@ elif [ "${DOWNLOAD_SNAPSHOT}" = true ]; then
     echo "[INFO - entrypoint] No Reth snapshot available for ${NETWORK}; syncing from genesis"
   else
     echo "[INFO - entrypoint] Downloading ${NETWORK} ${SNAPSHOT_MODE_FLAG#--} snapshot before starting Reth"
-    # shellcheck disable=SC2086
-    if ! reth \
-      download \
-      -y \
-      ${SNAPSHOT_MODE_FLAG} \
-      --chain "${NETWORK}" \
-      --datadir "${DATA_DIR}"; then
+    if ! download_snapshot; then
       echo "[WARN - entrypoint] Snapshot download failed; falling back to syncing ${NETWORK} from genesis"
     fi
   fi

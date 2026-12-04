@@ -20,6 +20,17 @@
     "execution"
   ],
   "license": "GPL-3.0",
+  "nodes": {
+    "reth": {
+      "role": "execution",
+      "probe": {
+        "kind": "ethereum-execution",
+        "rpcPort": 8545,
+        "enginePort": 8551
+      },
+      "report": "healthcheck"
+    }
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/dappnode/DAppNodePackage-reth-generic.git"

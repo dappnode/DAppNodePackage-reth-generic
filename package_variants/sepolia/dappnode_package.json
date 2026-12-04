@@ -5,5 +5,10 @@
     "homepage": "https://github.com/dappnode/DAppNodePackage-reth-generic#readme"
   },
   "name": "sepolia-reth.dnp.dappnode.eth",
+  "nodes": {
+    "reth": {
+      "network": "sepolia"
+    }
+  },
   "version": "0.1.3"
 }

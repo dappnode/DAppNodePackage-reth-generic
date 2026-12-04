@@ -15,6 +15,12 @@ services:
       ARCHIVE_NODE: "false"
       DOWNLOAD_SNAPSHOT: "true"
       STORAGE_MODE: full
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/node-status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     restart: unless-stopped
 volumes:
   reth: {}
