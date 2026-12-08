@@ -44,7 +44,7 @@
     {
       "arg": "UPSTREAM_VERSION",
       "repo": "paradigmxyz/reth",
-      "version": "v2.12.0"
+      "version": "v2.12.1"
     },
     {
       "arg": "STAKER_SCRIPTS_VERSION",
